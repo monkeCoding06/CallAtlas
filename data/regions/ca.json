@@ -1,0 +1,41 @@
+{
+  "id": "ca",
+  "country": "CA",
+  "dxcc_entities": [1],
+  "version": "2026-12-03.1",
+  "region_type": "province_or_territory",
+  "basis": "licensee_residence",
+  "digit_suffix_gives_operating_region": false,
+  "source": {
+    "title": "RIC-9 — Call Sign Policy and Special Event Prefixes, Issue 2 (Provisional), October 2005, section 1.2 and Table I",
+    "publisher": "Innovation, Science and Economic Development Canada (ISED)",
+    "url": "https://ised-isde.canada.ca/site/spectrum-management-telecommunications/en/node/314",
+    "provision": "Section 1.2: a call sign will be issued using a prefix based on where the applicant resides; an amateur who moves to another prefix area shall apply for a change of call sign.",
+    "license": "Reproduced for non-commercial purposes from 'RIC-9 — Call Sign Policy and Special Event Prefixes, Issue 2 (Provisional), October 2005' by Innovation, Science and Economic Development Canada. This reproduction is a copy of the version available at https://ised-isde.canada.ca/site/spectrum-management-telecommunications/en/node/314. Reproduction for commercial redistribution requires ISED's permission.",
+    "retrieved": "2026-12-03"
+  },
+  "notes": "RIC circulars have no status in law; the region is the licensee's residence when the call was issued or last changed, not necessarily the station location. VE0 (vessels in international waters), VY9 and the special-event prefixes in Table I are deliberately not mapped. Sable Island (CY0) and St. Paul Island (CY9) are separate DXCC entities.",
+  "rules": [
+    { "prefix": "VE1", "name": "Nova Scotia", "subdivision_code": "CA-NS" },
+    { "prefix": "VA1", "name": "Nova Scotia", "subdivision_code": "CA-NS" },
+    { "prefix": "VE2", "name": "Quebec", "subdivision_code": "CA-QC" },
+    { "prefix": "VA2", "name": "Quebec", "subdivision_code": "CA-QC" },
+    { "prefix": "VE3", "name": "Ontario", "subdivision_code": "CA-ON" },
+    { "prefix": "VA3", "name": "Ontario", "subdivision_code": "CA-ON" },
+    { "prefix": "VE4", "name": "Manitoba", "subdivision_code": "CA-MB" },
+    { "prefix": "VA4", "name": "Manitoba", "subdivision_code": "CA-MB" },
+    { "prefix": "VE5", "name": "Saskatchewan", "subdivision_code": "CA-SK" },
+    { "prefix": "VA5", "name": "Saskatchewan", "subdivision_code": "CA-SK" },
+    { "prefix": "VE6", "name": "Alberta", "subdivision_code": "CA-AB" },
+    { "prefix": "VA6", "name": "Alberta", "subdivision_code": "CA-AB" },
+    { "prefix": "VE7", "name": "British Columbia", "subdivision_code": "CA-BC" },
+    { "prefix": "VA7", "name": "British Columbia", "subdivision_code": "CA-BC" },
+    { "prefix": "VE8", "name": "Northwest Territories", "subdivision_code": "CA-NT" },
+    { "prefix": "VE9", "name": "New Brunswick", "subdivision_code": "CA-NB" },
+    { "prefix": "VO1", "name": "Newfoundland and Labrador", "subdivision_code": "CA-NL" },
+    { "prefix": "VO2", "name": "Newfoundland and Labrador", "subdivision_code": "CA-NL" },
+    { "prefix": "VY0", "name": "Nunavut", "subdivision_code": "CA-NU" },
+    { "prefix": "VY1", "name": "Yukon", "subdivision_code": "CA-YT" },
+    { "prefix": "VY2", "name": "Prince Edward Island", "subdivision_code": "CA-PE" }
+  ]
+}

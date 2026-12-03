@@ -1,0 +1,370 @@
+openapi: 3.1.0
+info:
+  title: callatlas
+  version: "1"
+  summary: Amateur radio callsign and prefix lookup
+  description: |
+    Free, read-only lookup of amateur radio callsigns and prefixes. No registration
+    or API key. Every lookup runs offline against a versioned local dataset.
+
+    A recognized prefix does not prove that a callsign is issued or active, and
+    coordinates are representative points of a DXCC entity or prefix, never a
+    station's location (QTH).
+
+    Prefix data: Country Files by Jim Reisert AD1C (https://www.country-files.com/).
+    Regional data: see `GET /api/v1/dataset` for sources and licences.
+
+    Provided free of charge and as is, without warranty; it may change, be rate-limited or be
+    discontinued at any time. Limits: 300 requests per 5 minutes per client address (IPv6 per /64)
+    and 3000 per network (IPv6 /48, IPv4 /24). Every request counts, including 304, 400 and OPTIONS.
+    Cache responses and revalidate with If-None-Match.
+  license:
+    name: Data licences per source, see /api/v1/dataset
+servers:
+  - url: https://callatlas.deploynest.at
+paths:
+  /api/v1/lookup:
+    get:
+      summary: Look up a callsign or prefix
+      description: |
+        Accepts a bare or partial prefix (`OE`, `OE2`), a full callsign (`OE2FOX`) or a
+        compound call (`DL/OE2FOX/P`, `W1ABC/KH6`, `OE3ABC/1`). Surrounding whitespace is
+        trimmed and ASCII letters are upper-cased.
+
+        Resolution: exact callsign exceptions first, then the longest matching prefix.
+        For partial prefixes only the fields shared by all possible matches are returned.
+        For portable or foreign-prefixed calls the home callsign (`home`) and the
+        operating location (`operating`) are reported separately; the home region is
+        never carried over to the operating location.
+      operationId: lookup
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Callsign or prefix. Letters, digits and "/" only; at most 32 characters. Give it once.
+          schema:
+            type: string
+            maxLength: 32
+            pattern: '^\s*[A-Za-z0-9/]+\s*$'
+          examples:
+            prefix: { value: OE }
+            region: { value: oe2 }
+            callsign: { value: OE2FOX }
+            portable: { value: DL/OE2FOX/P }
+      responses:
+        "200":
+          description: Matched, or ambiguous (see `status` and `alternatives`).
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            X-Dataset-Version: { $ref: "#/components/headers/DatasetVersion" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LookupResult" }
+              example:
+                query: { normalized: DL/OE2FOX/P, kind: compound, modifiers: [portable], area_digit: null }
+                status: matched
+                callsign_assignment: unverified
+                operating:
+                  resolved_from: DL/OE2FOX/P
+                  label: Germany
+                  match: { type: location_prefix, value: DL }
+                  country: { name: Germany, iso_code: DE }
+                  dxcc: { name: Fed. Rep. of Germany, adif: 230, primary_prefix: DL }
+                  wae_entity: null
+                  region: null
+                  continent: EU
+                  cq_zone: 14
+                  itu_zone: 28
+                  utc_offset: 1.0
+                  coordinates: { lat: 51.0, lon: 10.0, scope: dxcc_entity, is_station_location: false }
+                home:
+                  resolved_from: OE2FOX
+                  label: Austria · Salzburg
+                  match: { type: prefix, value: OE }
+                  country: { name: Austria, iso_code: AT }
+                  dxcc: { name: Austria, adif: 206, primary_prefix: OE }
+                  wae_entity: null
+                  region:
+                    name: Salzburg
+                    type: federal_state
+                    subdivision_code: AT-5
+                    basis: fixed_station_location
+                    matched_prefix: OE2
+                    source: regions-at
+                  continent: EU
+                  cq_zone: 15
+                  itu_zone: 28
+                  utc_offset: 1.0
+                  coordinates: { lat: 47.33, lon: 13.33, scope: dxcc_entity, is_station_location: false }
+                alternatives: []
+                alternatives_truncated: false
+                notes: []
+                sources:
+                  - { id: countries, name: callatlas DXCC entity to ISO 3166-1 map (data/countries.csv), url: "https://www.iso.org/iso-3166-country-codes.html", license: Maintained by the callatlas project; ISO 3166-1 alpha-2 codes, attribution: callatlas contributors, version: 42654143065b }
+                  - { id: cty, name: AD1C Country Files (cty.csv), url: "https://www.country-files.com/cty/cty.csv", license: "MIT-style permission notice by the Country Files author; full text: https://www.country-files.com/copyright/", attribution: "Country Files by Jim Reisert AD1C, https://www.country-files.com/", version: "20261130" }
+                  - { id: regions-at, name: "Amateurfunkverordnung (AFV) ...", url: "https://www.ris.bka.gv.at/eli/bgbl/ii/1999/126/P5/NOR40102468", license: "Official legal text ...", attribution: "Republik Österreich, Rechtsinformationssystem des Bundes (RIS)", version: "2026-12-03" }
+                dataset: { version: 20261130-814e494226 }
+        "304":
+          description: Not modified (If-None-Match matched the current ETag).
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404":
+          description: Valid query, but nothing matches. Same schema as 200 with `status` = `unmatched`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LookupResult" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    head:
+      summary: Same as GET without a body
+      operationId: lookupHead
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, maxLength: 32 } }
+      responses:
+        "200": { description: Headers only }
+  /api/v1/dataset:
+    get:
+      summary: Dataset version, sources with licences, and coverage
+      operationId: dataset
+      responses:
+        "200":
+          description: Dataset description
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatasetInfo" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /healthz:
+    get:
+      summary: Health check
+      operationId: health
+      responses:
+        "200":
+          description: The API can read its active dataset.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, dataset_version]
+                properties:
+                  status: { const: ok }
+                  dataset_version: { type: string }
+        "503": { $ref: "#/components/responses/Unavailable" }
+components:
+  headers:
+    ETag:
+      description: Weak ETag (W/"…") derived from the dataset version; identical for every response of one dataset.
+      schema: { type: string }
+    CacheControl:
+      schema: { type: string, example: "public, max-age=3600" }
+    DatasetVersion:
+      schema: { type: string, example: 20261130-814e494226 }
+    RetryAfter:
+      description: Seconds until the client may retry.
+      schema: { type: integer, minimum: 1 }
+  responses:
+    BadRequest:
+      description: |
+        Malformed request. Codes: missing_query, query_too_long, control_character,
+        unsupported_character, unsupported_syntax, duplicate_parameter,
+        invalid_parameter (array-valued), unknown_parameter.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { code: duplicate_parameter, message: The q parameter may only be given once. } }
+    RateLimited:
+      description: Per-client, per-network or global request limit reached. Wait for Retry-After seconds before retrying.
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { code: rate_limited, message: Too many requests. Retry after the time given in Retry-After. } }
+    Unavailable:
+      description: No usable dataset (code dataset_unavailable).
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+    LookupResult:
+      type: object
+      required: [query, status, callsign_assignment, operating, home, alternatives, alternatives_truncated, notes, sources, dataset]
+      properties:
+        query:
+          type: object
+          required: [normalized, kind, modifiers, area_digit]
+          properties:
+            normalized: { type: string, example: DL/OE2FOX/P }
+            kind: { enum: [prefix, callsign, compound] }
+            modifiers:
+              type: array
+              items: { enum: [portable, mobile, alternative_location, beacon, low_power, maritime_mobile, aeronautical_mobile] }
+            area_digit: { type: [integer, "null"], description: "Digit from a /digit suffix (OE3ABC/1)" }
+        status:
+          enum: [matched, ambiguous, unmatched]
+          description: |
+            matched: one DXCC entity. ambiguous: several are possible (partial prefix,
+            unclear slash notation, or an area digit that would change the entity).
+            unmatched: no entity found.
+        callsign_assignment:
+          type: [string, "null"]
+          enum: [unverified, null]
+          description: Always "unverified" for callsigns; null for prefix queries.
+        operating:
+          description: Where the station operates. Null when the slash notation is ambiguous.
+          oneOf: [{ $ref: "#/components/schemas/Location" }, { type: "null" }]
+        home:
+          description: The home callsign's location, for calls with a suffix or location prefix. Null otherwise.
+          oneOf: [{ $ref: "#/components/schemas/Location" }, { type: "null" }]
+        alternatives:
+          type: array
+          maxItems: 5
+          items: { $ref: "#/components/schemas/Alternative" }
+        alternatives_truncated: { type: boolean }
+        notes:
+          type: array
+          items:
+            enum:
+              - exact_callsign_exception
+              - partial_prefix_fields_differ
+              - region_not_determined_by_prefix
+              - prefix_matches_several_entities
+              - operating_region_unknown_for_portable_or_mobile
+              - no_dxcc_entity_while_maritime_mobile
+              - no_dxcc_entity_while_aeronautical_mobile
+              - area_digit_changes_entity
+              - ambiguous_slash_notation
+              - location_prefix_not_found
+        sources:
+          type: array
+          items: { $ref: "#/components/schemas/Source" }
+        dataset:
+          type: object
+          required: [version]
+          properties:
+            version: { type: string }
+    Location:
+      type: object
+      description: Unknown values are null. For partial prefixes only values shared by all matches are set.
+      required: [resolved_from, label, match, country, dxcc, wae_entity, region, continent, cq_zone, itu_zone, utc_offset, coordinates]
+      properties:
+        resolved_from: { type: string, description: The callsign or prefix this location was derived from. }
+        label: { type: [string, "null"], description: 'Display text, e.g. "Austria · Salzburg" or "Austria".' }
+        match:
+          type: object
+          required: [type, value]
+          properties:
+            type: { enum: [exact_callsign, prefix, partial_prefix, location_prefix, no_entity] }
+            value: { type: string, description: The matched prefix or exception, or the mobile mode for no_entity. }
+        country:
+          oneOf:
+            - type: object
+              required: [name, iso_code]
+              properties:
+                name: { type: string }
+                iso_code: { type: string, pattern: "^[A-Z]{2}$", description: ISO 3166-1 alpha-2 }
+            - type: "null"
+        dxcc:
+          oneOf:
+            - type: object
+              required: [name, adif, primary_prefix]
+              properties:
+                name: { type: string }
+                adif: { type: integer, description: ADIF DXCC entity number }
+                primary_prefix: { type: string }
+            - type: "null"
+        wae_entity:
+          description: Set when cty.csv places the call in a WAE-only entity (e.g. Vienna Intl Ctr, Sicily), which is not a DXCC entity.
+          oneOf:
+            - type: object
+              required: [name, prefix]
+              properties:
+                name: { type: string }
+                prefix: { type: string }
+            - type: "null"
+        region:
+          oneOf:
+            - type: object
+              required: [name, type, subdivision_code, basis, matched_prefix, source]
+              properties:
+                name: { type: string }
+                type: { type: string, examples: [federal_state, province_or_territory] }
+                subdivision_code: { type: string, description: ISO 3166-2 code }
+                basis:
+                  enum: [fixed_station_location, licensee_residence]
+                  description: What the region says about the callsign according to its source.
+                matched_prefix: { type: string }
+                source: { type: string }
+            - type: "null"
+        continent: { type: [string, "null"], enum: [AF, AN, AS, EU, NA, OC, SA, null] }
+        cq_zone: { type: [integer, "null"] }
+        itu_zone: { type: [integer, "null"] }
+        utc_offset: { type: [number, "null"], description: Hours from UTC, standard time. }
+        coordinates:
+          oneOf:
+            - type: object
+              required: [lat, lon, scope, is_station_location]
+              properties:
+                lat: { type: number }
+                lon: { type: number, description: East-positive }
+                scope: { enum: [dxcc_entity, wae_entity, prefix] }
+                is_station_location: { const: false }
+            - type: "null"
+    Alternative:
+      type: object
+      required: [label, via, matched, country, dxcc]
+      properties:
+        label: { type: [string, "null"] }
+        via: { enum: [prefix, exact_callsign, location_prefix, home_entity, area_digit_prefix] }
+        matched: { type: [string, "null"] }
+        location_prefix: { type: string, description: Only for ambiguous slash notation }
+        home_callsign: { type: string, description: Only for ambiguous slash notation }
+        country:
+          oneOf:
+            - { type: object, properties: { name: { type: string }, iso_code: { type: string } } }
+            - { type: "null" }
+        dxcc:
+          oneOf:
+            - { type: object, properties: { name: { type: string }, adif: { type: integer }, primary_prefix: { type: string } } }
+            - { type: "null" }
+    Source:
+      type: object
+      required: [id, name, url, license, attribution, version]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        url: { type: string }
+        license: { type: string }
+        attribution: { type: string }
+        version: { type: string }
+    DatasetInfo:
+      type: object
+      required: [dataset, sources, coverage]
+      properties:
+        dataset:
+          type: object
+          properties:
+            version: { type: string }
+            cty_version: { type: string }
+            built_at: { type: string, format: date-time }
+        sources:
+          type: array
+          items: { $ref: "#/components/schemas/Source" }
+        coverage:
+          type: object
+          description: Worldwide entity coverage and verified regional coverage, as in docs/COVERAGE.md.

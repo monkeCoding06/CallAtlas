@@ -1,0 +1,12 @@
+# Optional: daily data update. AD1C publishes new country files a few times a month,
+# so once a day is enough and polite. Install as /etc/systemd/system/callatlas-update.timer.
+[Unit]
+Description=Daily callatlas prefix data update
+
+[Timer]
+OnCalendar=*-*-* 04:20:00
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

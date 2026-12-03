@@ -1,0 +1,109 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit(1);
+}
+
+require dirname(__DIR__) . '/src/autoload.php';
+
+use CallAtlas\Config;
+use CallAtlas\Coverage;
+use CallAtlas\Dataset;
+use CallAtlas\DatasetStore;
+use CallAtlas\Import\KnownExamples;
+use CallAtlas\Import\Updater;
+use CallAtlas\Resolver;
+
+const USAGE = <<<'TXT'
+    Usage: callatlas <command> [options]
+
+    Commands:
+      build [--cty=FILE]   Build a dataset from data/cty/cty.csv (or FILE), validate it and activate it.
+      update               Download cty.csv from the approved source, then build, validate and activate it.
+      rollback             Switch back to the previously active dataset.
+      status               Show the active dataset and the datasets kept for rollback.
+      verify               Run the known lookups in data/golden.json against the active dataset.
+      coverage [--json]    Print the coverage report of the active dataset.
+
+    Options:
+      --config=FILE           Configuration file (default: $CALLATLAS_CONFIG or /etc/callatlas/callatlas.ini)
+      --allow-coverage-drop   Activate a dataset even if it covers clearly less than the active one.
+
+    TXT;
+
+$arguments = array_slice($argv, 1);
+$command = null;
+$options = [];
+foreach ($arguments as $argument) {
+    if (preg_match('/^--([a-z-]+)(?:=(.*))?$/', $argument, $m) === 1) {
+        $options[$m[1]] = $m[2] ?? true;
+    } elseif ($command === null) {
+        $command = $argument;
+    } else {
+        fwrite(STDERR, "Unexpected argument: $argument\n\n" . USAGE);
+        exit(2);
+    }
+}
+
+$known = ['config', 'cty', 'json', 'allow-coverage-drop'];
+if ($command === null || array_diff(array_keys($options), $known) !== []) {
+    fwrite(STDERR, USAGE);
+    exit(2);
+}
+
+$log = static function (string $message): void {
+    fwrite(STDERR, $message . "\n");
+};
+
+try {
+    $config = Config::load((string) ($options['config'] ?? (getenv('CALLATLAS_CONFIG') ?: '/etc/callatlas/callatlas.ini')));
+    $dataDir = dirname(__DIR__) . '/data';
+    $updater = new Updater($config, $dataDir, $log);
+    $store = new DatasetStore($config->datasetDir());
+    $allowDrop = isset($options['allow-coverage-drop']);
+
+    switch ($command) {
+        case 'build':
+            $cty = $options['cty'] ?? null;
+            echo $updater->buildFromFile(is_string($cty) ? $cty : null, $allowDrop), "\n";
+            break;
+        case 'update':
+            echo $updater->update($allowDrop), "\n";
+            break;
+        case 'rollback':
+            echo 'Active: ', $updater->rollback(), "\n";
+            break;
+        case 'status':
+            $current = $store->currentName();
+            echo 'Active:  ', $current === null ? '(none)' : $current . '  (' . Dataset::open($store->currentPath())->version . ')', "\n";
+            echo "Kept:\n";
+            foreach (array_reverse($store->files()) as $name) {
+                echo '  ', $name === $current ? '* ' : '  ', $name, "\n";
+            }
+            break;
+        case 'verify':
+            $failures = KnownExamples::check($dataDir . '/golden.json', new Resolver(Dataset::open($store->currentPath())));
+            if ($failures !== []) {
+                fwrite(STDERR, implode("\n", $failures) . "\n");
+                exit(1);
+            }
+            echo "All known lookups match.\n";
+            break;
+        case 'coverage':
+            $coverage = Coverage::of(Dataset::open($store->currentPath()));
+            echo isset($options['json'])
+                ? json_encode($coverage, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n"
+                : Coverage::markdown($coverage);
+            break;
+        default:
+            fwrite(STDERR, "Unknown command: $command\n\n" . USAGE);
+            exit(2);
+    }
+} catch (Throwable $e) {
+    fwrite(STDERR, 'callatlas: ' . $e->getMessage() . "\n");
+    exit(1);
+}

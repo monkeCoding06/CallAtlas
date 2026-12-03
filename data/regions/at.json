@@ -1,0 +1,29 @@
+{
+  "id": "at",
+  "country": "AT",
+  "dxcc_entities": [206],
+  "version": "2026-12-03",
+  "region_type": "federal_state",
+  "basis": "fixed_station_location",
+  "digit_suffix_gives_operating_region": true,
+  "source": {
+    "title": "Amateurfunkverordnung (AFV), BGBl. II Nr. 126/1999 idF BGBl. II Nr. 61/2023, § 5 Abs. 1 und 2 (Zuteilung von Rufzeichen), § 22 Abs. 2 (Rufzeichen bei beweglichem Betrieb)",
+    "publisher": "Republik Österreich, Rechtsinformationssystem des Bundes (RIS)",
+    "url": "https://www.ris.bka.gv.at/eli/bgbl/ii/1999/126/P5/NOR40102468",
+    "provision": "§ 5 Abs. 1: Die Ziffer gibt jenes Bundesland an, in dem sich der in der Amateurfunkbewilligung genannte feste Standort der Amateurfunkstelle befindet. § 5 Abs. 2 lists the digits per Bundesland.",
+    "license": "Official legal text, not protected by copyright (§ 7 Abs. 1 UrhG); RIS data is provided under CC BY 4.0. Only the BGBl. publication is authentic.",
+    "retrieved": "2026-12-03"
+  },
+  "notes": "OE0 is assigned to Austrian stations outside any state territory (§ 5 Abs. 3) and is deliberately not mapped. Portable or mobile operation in another Bundesland appends /digit of that Bundesland, or /P or /M instead, which names no Bundesland (§ 22 Abs. 2). Subdivision codes are ISO 3166-2:AT as listed in Debian iso-codes; the ISO numbering is alphabetical and differs from the call digits.",
+  "rules": [
+    { "prefix": "OE1", "name": "Wien", "subdivision_code": "AT-9" },
+    { "prefix": "OE2", "name": "Salzburg", "subdivision_code": "AT-5" },
+    { "prefix": "OE3", "name": "Niederösterreich", "subdivision_code": "AT-3" },
+    { "prefix": "OE4", "name": "Burgenland", "subdivision_code": "AT-1" },
+    { "prefix": "OE5", "name": "Oberösterreich", "subdivision_code": "AT-4" },
+    { "prefix": "OE6", "name": "Steiermark", "subdivision_code": "AT-6" },
+    { "prefix": "OE7", "name": "Tirol", "subdivision_code": "AT-7" },
+    { "prefix": "OE8", "name": "Kärnten", "subdivision_code": "AT-2" },
+    { "prefix": "OE9", "name": "Vorarlberg", "subdivision_code": "AT-8" }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "description": "Known lookups every dataset must answer this way before it is activated. Paths are dot-separated keys into the lookup result.",
+  "examples": [
+    { "q": "OE", "expect": { "status": "matched", "operating.label": "Austria", "operating.dxcc.adif": 206, "operating.country.iso_code": "AT", "operating.region": null } },
+    { "q": "oe2", "expect": { "status": "matched", "operating.label": "Austria · Salzburg", "operating.region.subdivision_code": "AT-5" } },
+    { "q": "OE2FOX", "expect": { "status": "matched", "callsign_assignment": "unverified", "operating.label": "Austria · Salzburg", "home": null } },
+    { "q": "DL/OE2FOX/P", "expect": { "status": "matched", "operating.country.iso_code": "DE", "operating.region": null, "home.country.iso_code": "AT", "home.region.name": "Salzburg" } },
+    { "q": "W1AW", "expect": { "status": "matched", "operating.dxcc.adif": 291, "operating.country.iso_code": "US", "operating.region": null } },
+    { "q": "DL1ABC", "expect": { "status": "matched", "operating.dxcc.adif": 230, "operating.continent": "EU" } },
+    { "q": "KH6ABC", "expect": { "status": "matched", "operating.dxcc.adif": 110, "operating.continent": "OC" } },
+    { "q": "VK9XX", "expect": { "status": "matched", "operating.dxcc.adif": 35 } },
+    { "q": "VE3ABC", "expect": { "status": "matched", "operating.dxcc.adif": 1, "operating.region.subdivision_code": "CA-ON" } },
+    { "q": "W1ABC/MM", "expect": { "status": "matched", "operating.match.type": "no_entity", "operating.dxcc": null, "home.dxcc.adif": 291 } }
+  ]
+}
