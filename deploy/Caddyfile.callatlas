@@ -1,0 +1,88 @@
+# callatlas site block. Append to /etc/caddy/Caddyfile next to the cw-station block
+# (do not edit that block), then: caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+#
+# Works with stock Caddy; no plugins. Caddy never touches callatlas files: it forwards
+# the three API paths to the dedicated PHP-FPM on 127.0.0.1:9184 and answers everything
+# else itself. CORS and caching headers come from the application, so they also apply
+# to 304, 400 and 429 responses.
+#
+# Client addresses: Caddy passes the TCP peer address as REMOTE_ADDR. trusted_proxies is
+# not configured, so X-Forwarded-For from clients is never believed. If a CDN is ever put
+# in front, configure trusted_proxies for its ranges here, not in the application.
+
+callatlas.deploynest.at {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+		-Via
+		-X-Powered-By
+	}
+
+	request_body {
+		max_size 1KB
+	}
+
+	@api path /api/v1/lookup /api/v1/dataset /healthz
+	handle @api {
+		rewrite * /index.php?{query}
+		reverse_proxy 127.0.0.1:9184 {
+			transport fastcgi {
+				root /var/www/callatlas/current/public
+				split .php
+				dial_timeout 3s
+				read_timeout 10s
+				write_timeout 10s
+			}
+			# No active health_uri here: health checks skip the rewrite above, so FPM would
+			# get "/healthz" as a script path and Caddy would mark the only upstream down.
+			# Monitor https://callatlas.deploynest.at/healthz from outside instead.
+		}
+	}
+
+	handle {
+		header Content-Type "application/json; charset=utf-8"
+		header Cache-Control "no-store"
+		respond `{"error":{"code":"not_found","message":"Unknown endpoint. See /api/v1/lookup?q=OE2FOX."}}` 404
+	}
+
+	# Access log without query strings, with masked client addresses and no request headers.
+	log {
+		output file /var/log/caddy/callatlas-access.log {
+			roll_size 20MiB
+			roll_keep 7
+			roll_keep_for 168h
+		}
+		format filter {
+			wrap json
+			fields {
+				# The whole query string, not just q: malformed requests (?Q=, ?q[]=, ?callsign=)
+				# carry callsigns too.
+				request>uri regexp [?].*$ ""
+				request>remote_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+				request>client_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+
+	# Optional edge rate limiting needs the third-party caddy-ratelimit plugin
+	# (github.com/mholt/caddy-ratelimit) and a custom Caddy build. Not required:
+	# the application already limits per client and globally.
+	# rate_limit {
+	# 	zone callatlas {
+	# 		key {remote_host}
+	# 		events 300
+	# 		window 1m
+	# 	}
+	# }
+}

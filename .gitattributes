@@ -1,0 +1,4 @@
+# Upstream files are kept byte-for-byte (CRLF as published); their SHA-256 feeds the dataset version.
+data/cty/cty.csv -text
+data/cty/copyright.txt -text
+tests/fixtures/cty-sample.csv -text

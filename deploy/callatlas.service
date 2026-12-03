@@ -1,0 +1,53 @@
+# callatlas API: a dedicated PHP-FPM 8.4 master running as the unprivileged callatlas user.
+# Install as /etc/systemd/system/callatlas.service.
+[Unit]
+Description=callatlas callsign lookup API (PHP-FPM 8.4)
+After=network.target
+
+[Service]
+Type=notify
+User=callatlas
+Group=callatlas
+RuntimeDirectory=callatlas
+RuntimeDirectoryMode=0750
+ExecStartPre=/usr/sbin/php-fpm8.4 --test --fpm-config /etc/callatlas/php-fpm.conf
+ExecStart=/usr/sbin/php-fpm8.4 --nodaemonize --fpm-config /etc/callatlas/php-fpm.conf -d expose_php=0
+ExecReload=/bin/kill -USR2 $MAINPID
+Restart=on-failure
+RestartSec=2s
+
+# Resource limits so heavy API use cannot starve CW Station on the same VPS.
+CPUQuota=50%
+MemoryMax=256M
+TasksMax=32
+
+# Sandboxing. The API only reads its code, config and datasets and writes rate limiter counters.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadOnlyPaths=/var/lib/callatlas
+ReadWritePaths=/var/lib/callatlas/ratelimit
+InaccessiblePaths=-/var/www/cw-station -/etc/caddy -/var/lib/caddy -/run/php -/root
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# Lookups never need the network beyond Caddy on localhost.
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
